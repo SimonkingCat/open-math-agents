@@ -1341,4 +1341,5 @@ theorem selected_tail_from_two_point (lam : ℝ≥0) (m n : ℕ) (hm : 0 < m) (h
       (by norm_num) b h) (Star.measure_far_neighbor_le lam m hm)
 
 end OMA.S_mo_128912
-theorem OMA.solution : OMA.R_mo_128912_R1_H3_R1.H1 := OMA.S_mo_128912.selected_tail_from_two_point
+theorem OMA.solution : OMA.R_mo_128912_R1_H3_R1.H1 :=
+  ⟨OMA.S_mo_128912.measurable_hops, OMA.S_mo_128912.selected_tail_from_two_point⟩
