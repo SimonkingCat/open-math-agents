@@ -80,7 +80,7 @@ MO-128912. Credit: @SimonkingCat.
 
 H1 supplies Borel measurability in the countable marked-cell model, an explicit
 bound below the percolation threshold and an itinerary bound for all endpoints.
-H2 isolates the remaining subcritical tail and H3 the supercritical moment.
+H2 and H3 isolate the subcritical and supercritical moment estimates.
 H4 asks for a critical selection with unbounded square times tail.
 -/
 
@@ -96,11 +96,7 @@ def H1 : Prop :=
     processLaw lam {ω | n ≤ (hops (sites ω) (Y ω)).toNat} ≤ (9 * (lam : ℝ≥0∞)) ^ n
 
 def H2 : Prop := ∀ lam : ℝ≥0, 1 ≤ 9 * (lam : ℝ) →
-  (lam : ℝ≥0∞) < criticalIntensity →
-  ∀ choose : Set Plane → Plane, Measurable (fun ω => choose (sites ω)) →
-    (∀ᵐ ω ∂processLaw lam, DelaunayNeighbor (sites ω) (choose (sites ω))) →
-    ∃ C q : ℝ, 0 ≤ C ∧ 0 ≤ q ∧ q < 1 ∧ ∀ n : ℕ,
-      processLaw lam {ω | n ≤ (hops (sites ω) (choose (sites ω))).toNat} ≤ ENNReal.ofReal (C * q ^ n)
+  (lam : ℝ≥0∞) < criticalIntensity → neighborMomentProperty lam
 
 def H3 : Prop := ∀ lam : ℝ≥0, 1 ≤ 9 * (lam : ℝ) →
   criticalIntensity < (lam : ℝ≥0∞) → neighborMomentProperty lam
@@ -160,8 +156,7 @@ theorem main : H1 → H2 → H3 → H4 → type_of% @OMA.S_mo_128912.main := by
       exact (not_lt_of_ge (square_mul_tail_le_of_integrable X hX (by linarith : (2 : ℝ) ≤ 2 + ε) hi' n)) hn'
     · intro hn
       rcases lt_or_gt_of_ne hn with hu | hu
-      · intro choose hc hd hp
-        exact ⟨1, by norm_num, third choose hc hp (hsub lam hl hu choose hc hd)⟩
+      · exact hsub lam hl hu
       · exact hsup lam hl hu
 
 end OMA.R_mo_128912_R1

@@ -1695,4 +1695,4 @@ theorem midpoint_classification (lam : ℝ≥0) (h : 3*(lam:ℝ)*Real.pi < 4) :
 
 end OMA.S_mo_128912.Pruned
 theorem OMA.solution : OMA.R_mo_128912_R1_H2_R1.H1 :=
-  ⟨OMA.S_mo_128912.Pruned.measure_all_endpoints_midpoint, OMA.S_mo_128912.Chains.hops_le_cluster_size⟩
+  OMA.S_mo_128912.Pruned.neighborMomentProperty_midpoint
