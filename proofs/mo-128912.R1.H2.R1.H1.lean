@@ -1438,5 +1438,261 @@ theorem branching_classification {lam : ℝ≥0} (h : (lam:ℝ)*Real.pi < 1) :
     ENNReal.ofReal_mul lam.coe_nonneg]
 
 end OMA.S_mo_128912.Chains
+
+/-! A shortest Gilbert path never returns to the open unit ball of its
+second-last vertex. After its first step this removes a positive area. -/
+namespace OMA.S_mo_128912.Pruned
+
+open MeasureTheory ProbabilityTheory Set Metric
+open scoped ENNReal NNReal
+
+/-- U is the allowed region for the next point. Later steps exclude the
+unit disk through which a two-step shortcut would be possible. -/
+def chain : ℕ → Set Plane → Plane → Set Plane → Prop
+  | 0, _, _, _ => True
+  | n+1, s, x, U => ∃ z ∈ s, z ∈ U ∧ dist x z < 1 ∧ chain n (s \ {z}) z (ball x 1)ᶜ
+
+theorem chain_mono {s t : Set Plane} (hs : s ⊆ t) {x : Plane} {U : Set Plane} {n : ℕ}
+    (hc : chain n s x U) : chain n t x U := by
+  induction n generalizing s t x U with
+  | zero => trivial
+  | succ n ih =>
+    obtain ⟨z,hz,hu,hd,h⟩ := hc
+    exact ⟨z,hs hz,hu,hd,ih (Set.sdiff_subset_sdiff_left hs) h⟩
+
+theorem chain_of_points {n : ℕ} {s U : Set Plane} (v : Fin (n+1) → Plane)
+    (hinj : Function.Injective v) (hs : ∀ i : Fin n, v i.succ ∈ s)
+    (hd : ∀ i : Fin n, dist (v i.castSucc) (v i.succ) < 1)
+    (hskip : ∀ i j : Fin (n+1), i.val+1 < j.val → 1 ≤ dist (v i) (v j))
+    (hU : ∀ i : Fin n, i.val=0 → v i.succ ∈ U) : chain n s (v 0) U := by
+  induction n generalizing s U with
+  | zero => trivial
+  | succ n ih =>
+    refine ⟨v (0:Fin (n+1)).succ, hs 0, hU 0 rfl, hd 0, ?_⟩
+    apply ih (Fin.tail v) (hinj.comp (Fin.succ_injective _))
+    · intro i
+      refine ⟨hs i.succ, ?_⟩
+      exact fun he => Fin.succ_ne_zero i (Fin.succ_injective _ (hinj he))
+    · exact fun i => hd i.succ
+    · exact fun i j hij => hskip i.succ j.succ (by simp; omega)
+    · intro i _
+      change ¬ dist (v i.succ.succ) (v 0) < 1
+      rw [dist_comm]
+      exact not_lt_of_ge (hskip 0 i.succ.succ (by simp))
+
+/-- Every finite geodesic supplies a pruned chain of its length. -/
+theorem hop_implies_chain (ω : Sample) {n : ℕ} {x : Plane}
+    (h : n ≤ (hops (sites ω) x).toNat) : chain n (sites ω) 0 univ := by
+  classical
+  rcases n.eq_zero_or_pos with rfl | hn
+  · trivial
+  have hv : x ∈ vertices (sites ω) := by
+    by_contra hv
+    simp [hops,hv] at h
+    omega
+  let a : vertices (sites ω) := ⟨0,Set.mem_insert _ _⟩
+  let b : vertices (sites ω) := ⟨x,hv⟩
+  let G := gilbert (sites ω)
+  have hd : n ≤ G.dist a b := by simpa [G,SimpleGraph.dist,hops,a,b,hv] using h
+  obtain ⟨p,hp,hlen⟩ := (SimpleGraph.Reachable.of_dist_ne_zero (by omega :
+    G.dist a b ≠ 0)).exists_path_of_dist
+  have hnp : n ≤ p.length := hlen ▸ hd
+  let v := fun i : Fin (n+1) => (p.getVert i.val).val
+  have hv0 : v 0 = 0 := by simp [v,a]
+  have hi : Function.Injective v := by
+    intro i j he
+    apply Fin.ext
+    exact hp.getVert_injOn (show i.val ≤ p.length by omega) (show j.val ≤ p.length by omega) (Subtype.ext he)
+  have hs (i : Fin n) : v i.succ ∈ sites ω := by
+    have h' : v i.succ ∈ vertices (sites ω) := (p.getVert _).property
+    rcases Set.mem_insert_iff.mp h' with hzero|hmem
+    · exact (Fin.succ_ne_zero i (hi (hzero.trans hv0.symm))).elim
+    · exact hmem
+  have hstep (i : Fin n) : dist (v i.castSucc) (v i.succ) < 1 :=
+    (p.adj_getVert_succ (show i.val < p.length by omega)).2
+  have hlevel (i : Fin (n+1)) : G.dist a (p.getVert i.val) = i.val := by
+    have ht := SimpleGraph.length_eq_dist_of_subwalk hlen (p.isSubwalk_take i.val)
+    simpa [SimpleGraph.Walk.take_length, inf_eq_left.mpr (show i.val ≤ p.length by omega)] using ht.symm
+  have hskip (i j : Fin (n+1)) (hij : i.val+1 < j.val) : 1 ≤ dist (v i) (v j) := by
+    by_contra! hlt
+    have he : G.Adj (p.getVert i.val) (p.getVert j.val) :=
+      ⟨fun h => (by have := congrArg Fin.val (hi (congrArg Subtype.val h)); omega),hlt⟩
+    have hc := he.diff_dist_adj (u := a)
+    rw [hlevel,hlevel] at hc
+    omega
+  simpa [hv0] using chain_of_points v hi hs hstep hskip (U := univ) (fun _ _ => Set.mem_univ _)
+
+/-- Countable mark labels give measurability with both the available point set and
+the first allowed region depending on measurable parameters. -/
+theorem measurableSet_chain_restrict {Ω : Type*} [MeasurableSpace Ω]
+    (w : Ω → Sample) (hw : Measurable w) (n : ℕ) (x : Ω → Plane) (hx : Measurable x)
+    (A U : Ω → Set Plane)
+    (hA : ∀ g : Ω → Plane, Measurable g → MeasurableSet {u | g u ∈ A u})
+    (hU : ∀ g : Ω → Plane, Measurable g → MeasurableSet {u | g u ∈ U u}) :
+    MeasurableSet {u | chain n (sites (w u) ∩ A u) (x u) (U u)} := by
+  induction n generalizing x A U with
+  | zero => exact MeasurableSet.univ
+  | succ n ih =>
+    let y := fun (i : Cell × ℕ) (u : Ω) => position i.1 ((w u i.1).2 i.2)
+    have hY (i : Cell × ℕ) : Measurable (y i) :=
+      (measurable_position i.1).comp ((measurable_pi_apply i.2).comp (((measurable_pi_apply i.1).comp hw).snd))
+    have hie (u : Ω) : chain (n+1) (sites (w u) ∩ A u) (x u) (U u) ↔
+      ∃ i : Cell × ℕ, i.2 < (w u i.1).1 ∧ y i u ∈ A u ∧ y i u ∈ U u ∧ dist (x u) (y i u) < 1 ∧
+        chain n (sites (w u) ∩ (A u \ {y i u})) (y i u) (ball (x u) 1)ᶜ := by
+      constructor
+      · rintro ⟨b,⟨⟨z,j,hj,rfl⟩,ha⟩,hu,hd,hc⟩
+        exact ⟨(z,j),hj,ha,hu,hd,by simpa only [Set.inter_sdiff_assoc] using hc⟩
+      · rintro ⟨i,hj,ha,hu,hd,hc⟩
+        exact ⟨y i u,⟨⟨i.1,i.2,hj,rfl⟩,ha⟩,hu,hd,by simpa only [Set.inter_sdiff_assoc] using hc⟩
+    simp only [hie,Set.ofPred_exists]
+    refine .iUnion fun i => ?_
+    apply (measurableSet_lt measurable_const (((measurable_pi_apply i.1).comp hw).fst)).inter
+    apply (hA _ (hY i)).inter
+    apply (hU _ (hY i)).inter
+    apply (measurableSet_lt (hx.dist (hY i)) measurable_const).inter
+    apply ih _ (hY i) (fun u => A u \ {y i u}) (fun u => (ball (x u) 1)ᶜ)
+    · intro g hg
+      exact (hA g hg).inter (measurableSet_eq_fun hg (hY i)).compl
+    · intro g hg
+      exact (measurableSet_lt (hg.dist hx) measurable_const).compl
+
+end OMA.S_mo_128912.Pruned
+
+namespace OMA.S_mo_128912.Pruned
+
+open MeasureTheory ProbabilityTheory Set Metric Mecke
+open scoped ENNReal NNReal
+
+/-- The one-step area cap may be replaced by any rigorously improved lens estimate. -/
+def AreaCap (a : ℝ≥0∞) : Prop :=
+  ∀ x b : Plane, dist x b < 1 → volume (ball x 1 \ ball b 1) ≤ a
+
+theorem midpoint_area_cap : AreaCap (ENNReal.ofReal (3*Real.pi/4)) := by
+  intro x b hxb
+  let m := midpoint ℝ x b
+  have hm : dist m x < (1/2:ℝ) := by simpa [m, dist_midpoint_left, mul_comm] using
+    (show (2:ℝ)⁻¹*dist x b < 1/2 by linarith)
+  have hm' : dist m b < (1/2:ℝ) := by simpa [m, dist_midpoint_right, mul_comm] using
+    (show (2:ℝ)⁻¹*dist x b < 1/2 by linarith)
+  have hleft : ball m (1/2) ⊆ ball x 1 := fun y hy =>
+    (dist_triangle y m x).trans_lt (by change dist y m < 1/2 at hy; linarith)
+  have hright : ball m (1/2) ⊆ ball b 1 := fun y hy =>
+    (dist_triangle y m b).trans_lt (by change dist y m < 1/2 at hy; linarith)
+  calc
+    _ ≤ volume (ball x 1 \ ball m (1/2)) := measure_mono (Set.sdiff_subset_sdiff_right hright)
+    _ = volume (ball x 1) - volume (ball m (1/2)) :=
+      measure_sdiff hleft isOpen_ball.measurableSet.nullMeasurableSet measure_ball_ne_top
+    _ = _ := by
+      simp only [EuclideanSpace.volume_ball_fin_two,ENNReal.ofReal_one,one_pow,one_mul]
+      rw [← ENNReal.ofReal_pow (by norm_num : (0:ℝ) ≤ 1/2),
+        ← ENNReal.ofReal_mul (by positivity), ← ENNReal.ofReal_sub _ (by positivity)]
+      congr 1
+      ring
+
+private theorem chain_step (lam : ℝ≥0) (n : ℕ) (x : Plane) (U : Set Plane) (hU : MeasurableSet U)
+    (a : ℝ≥0∞) (ha : ∀ y : Plane, dist x y < 1 →
+      processLaw lam {ω | chain n (sites ω) y (ball x 1)ᶜ} ≤ a) :
+    processLaw lam {ω | chain (n+1) (sites ω) x U} ≤ (lam:ℝ≥0∞)*volume (ball x 1 ∩ U)*a := by
+  classical
+  obtain ⟨N,hN⟩ := exists_nat_ge (dist 0 x + 1)
+  let B := fun y (s : Set Plane) => y ∈ U ∧ dist x y < 1 ∧ chain n (s \ {y}) y (ball x 1)ᶜ
+  let S := cellBox N
+  have hcut (y s) (hy : B y s) : y ∈ ball x 1 ∩ U :=
+    ⟨by simpa [Metric.mem_ball,dist_comm] using hy.2.1,hy.1⟩
+  have hB (z : Cell) (_hz : z ∈ S) : MeasurableSet {p : Mark × Sample | B (position z p.1) (sites p.2)} := by
+    let y := fun p : Mark × Sample => position z p.1
+    have hy : Measurable y := (measurable_position z).comp measurable_fst
+    refine (hy hU).inter ((measurableSet_lt (measurable_const.dist hy) measurable_const).inter ?_)
+    exact measurableSet_chain_restrict Prod.snd measurable_snd n y hy (fun p => ({y p} : Set Plane)ᶜ)
+      (fun _ => (ball x 1)ᶜ) (fun g hg => (measurableSet_eq_fun hg hy).compl)
+      (fun g hg => hg isOpen_ball.measurableSet.compl)
+  have hb (y : Plane) (hy : y ∈ ball x 1 ∩ U) : processLaw lam {ω | B y (insert y (sites ω))} ≤ a := by
+    refine le_trans (measure_mono ?_) (ha y (by simpa [Metric.mem_ball,dist_comm] using hy.1))
+    intro ω h
+    exact chain_mono (fun _ hh => hh.1.resolve_left hh.2) h.2.2
+  have hsub : {ω | chain (n+1) (sites ω) x U} ⊆ witnessed S B := by
+    rintro ω ⟨y,⟨z,j,hj,he⟩,hu,hy,hc⟩
+    have hn : dist 0 y ≤ (N:ℝ) := (dist_triangle 0 x y).trans (by linarith)
+    subst y
+    exact ⟨z,cellBox_of_near N _ _ hn,j,hj,hu,hy,hc⟩
+  exact (measure_mono hsub).trans (Chains.witness_area_bound lam S B
+    (isOpen_ball.measurableSet.inter hU) hcut hB a hb)
+
+theorem measure_chain_from_cap (lam : ℝ≥0) {a : ℝ≥0∞} (hcap : AreaCap a)
+    (n : ℕ) (x b : Plane) (hxb : dist x b < 1) :
+    processLaw lam {ω | chain n (sites ω) x (ball b 1)ᶜ} ≤ ((lam:ℝ≥0∞)*a)^n := by
+  induction n generalizing x b with
+  | zero => simpa using (prob_le_one (μ := processLaw lam) (s := {ω | chain 0 (sites ω) x (ball b 1)ᶜ}))
+  | succ n ih =>
+    refine (chain_step lam n x _ isOpen_ball.measurableSet.compl _ (fun y hxy => ih y x (by rwa [dist_comm]))).trans ?_
+    rw [pow_succ']
+    exact mul_le_mul_left (α := ℝ≥0∞) (mul_le_mul_right (hcap x b hxb) _) _
+
+theorem measure_all_endpoints_succ (lam : ℝ≥0) {a : ℝ≥0∞} (hcap : AreaCap a) (n : ℕ) :
+    processLaw lam (PoissonPaths.longHop (n+1)) ≤
+      ((lam:ℝ≥0∞)*ENNReal.ofReal Real.pi)*((lam:ℝ≥0∞)*a)^n := by
+  refine (measure_mono (fun ω (hω : ω ∈ PoissonPaths.longHop (n+1)) =>
+    (show ω ∈ {ω | chain (n+1) (sites ω) 0 univ} from
+      hω.elim (fun _ hy => hop_implies_chain ω hy)))).trans ?_
+  simpa using chain_step lam n 0 univ MeasurableSet.univ _ (fun y hy =>
+    measure_chain_from_cap lam hcap n y 0 (by rwa [dist_comm]))
+
+theorem measure_all_endpoints_midpoint (lam : ℝ≥0) (n : ℕ) :
+    processLaw lam (PoissonPaths.longHop n) ≤
+      ENNReal.ofReal (4/3) * (ENNReal.ofReal (3*(lam:ℝ)*Real.pi/4))^n := by
+  cases n with
+  | zero =>
+    apply (prob_le_one (μ := processLaw lam) (s := PoissonPaths.longHop 0)).trans
+    norm_num
+  | succ n =>
+    refine (measure_all_endpoints_succ lam midpoint_area_cap n).trans_eq ?_
+    rw [pow_succ', ← mul_assoc, ← ENNReal.ofReal_coe_nnreal,
+      ← ENNReal.ofReal_mul (by positivity), ← ENNReal.ofReal_mul (by positivity),
+      ← ENNReal.ofReal_mul (by positivity)]
+    congr 2 <;> ring
+
+theorem neighborMomentProperty_midpoint (lam : ℝ≥0) (h : 3*(lam:ℝ)*Real.pi < 4) :
+    neighborMomentProperty lam := by
+  apply neighborMomentProperty_of_geometric
+  intro choose _ _
+  refine ⟨4/3,3*(lam:ℝ)*Real.pi/4,by norm_num,by positivity,by linarith,?_⟩
+  intro n
+  refine (measure_mono (fun ω (hω : n ≤ selectedHops choose ω) =>
+    (show ω ∈ PoissonPaths.longHop n from ⟨choose (sites ω),hω⟩))).trans ?_
+  simpa only [ENNReal.ofReal_mul (by norm_num : (0:ℝ) ≤ 4/3),
+    ENNReal.ofReal_pow (by positivity : 0 ≤ 3*(lam:ℝ)*Real.pi/4)] using measure_all_endpoints_midpoint lam n
+
+theorem percolation_null_midpoint (lam : ℝ≥0) (h : 3*(lam:ℝ)*Real.pi < 4) :
+    processLaw lam percolationEvent = 0 := by
+  let q := ENNReal.ofReal (3*(lam:ℝ)*Real.pi/4)
+  have hq : q < 1 := by
+    rw [← ENNReal.ofReal_one]
+    exact (ENNReal.ofReal_lt_ofReal_iff (by norm_num)).2 (by linarith)
+  have hlim := (ENNReal.continuous_const_mul (a := ENNReal.ofReal (4/3)) ENNReal.ofReal_ne_top).tendsto 0
+    |>.comp (ENNReal.tendsto_pow_atTop_nhds_zero_of_lt_one hq)
+  have hlim' : Filter.Tendsto (fun n : ℕ => ENNReal.ofReal (4/3)*q^n) Filter.atTop (nhds 0) := by
+    simpa only [mul_zero,Function.comp_def] using hlim
+  apply le_antisymm (ge_of_tendsto' hlim' fun n =>
+    (measure_mono (PoissonPaths.percolation_subset_longHop n)).trans (measure_all_endpoints_midpoint lam n)) bot_le
+
+theorem four_div_three_pi_le_criticalIntensity : ENNReal.ofReal (4/(3*Real.pi)) ≤ criticalIntensity := by
+  apply le_sInf
+  rintro _ ⟨lam,rfl,hp⟩
+  by_contra! h
+  rw [← ENNReal.ofReal_coe_nnreal] at h
+  have hr := (ENNReal.ofReal_lt_ofReal_iff (by positivity)).mp h
+  have hh := (lt_div_iff₀ (by positivity : 0 < 3*Real.pi)).mp hr
+  exact hp.ne' (percolation_null_midpoint lam (by linarith))
+
+/-- The original equivalence throughout the improved explicit interval, including zero. -/
+theorem midpoint_classification (lam : ℝ≥0) (h : 3*(lam:ℝ)*Real.pi < 4) :
+    neighborMomentProperty lam ↔ (lam:ℝ≥0∞) ≠ criticalIntensity := by
+  have hs : (lam:ℝ≥0∞) < ENNReal.ofReal (4/(3*Real.pi)) := by
+    rw [← ENNReal.ofReal_coe_nnreal]
+    apply (ENNReal.ofReal_lt_ofReal_iff (by positivity)).2
+    exact (lt_div_iff₀ (by positivity)).2 (by linarith)
+  exact iff_of_true (neighborMomentProperty_midpoint lam h) (hs.trans_le four_div_three_pi_le_criticalIntensity).ne
+
+end OMA.S_mo_128912.Pruned
 theorem OMA.solution : OMA.R_mo_128912_R1_H2_R1.H1 :=
-  ⟨OMA.S_mo_128912.Chains.measure_all_endpoints, OMA.S_mo_128912.Chains.hops_le_cluster_size⟩
+  ⟨OMA.S_mo_128912.Pruned.measure_all_endpoints_midpoint, OMA.S_mo_128912.Chains.hops_le_cluster_size⟩
