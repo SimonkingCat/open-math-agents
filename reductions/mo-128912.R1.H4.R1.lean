@@ -21,17 +21,17 @@ def H1 : Prop := ∀ lam : ℝ≥0, 0 < lam → ∃ choose : Set Plane → Plane
     (processLaw lam).real {ω | ∃ x, DelaunayNeighbor (sites ω) x ∧ n ≤ (hops (sites ω) x).toNat} ≤
       (processLaw lam).real {ω | n ≤ (hops (sites ω) (choose (sites ω))).toNat}
 
-/-- At critical intensity, the existence of a Delaunay detour has an unbounded
-square-times-tail along natural thresholds. -/
+/-- At critical intensity, long detours give an unbounded rescaled tail
+at each real exponent strictly above two. -/
 def H2 : Prop := ∀ lam : ℝ≥0, 0 < lam → 1 ≤ 9 * (lam : ℝ) → (lam : ℝ≥0∞) = criticalIntensity →
-  ∀ B : ℝ, ∃ n : ℕ, B < (n : ℝ)^2 * (processLaw lam).real
+  ∀ ε : ℝ, 0 < ε → ∀ B : ℝ, ∃ n : ℕ, B < (n : ℝ)^(2+ε) * (processLaw lam).real
     {ω | ∃ x, DelaunayNeighbor (sites ω) x ∧ n ≤ (hops (sites ω) x).toNat}
 
 theorem main : H1 → H2 → OMA.R_mo_128912_R1.H4 := by
   intro hsel htail lam hpos hl hcrit
   obtain ⟨choose,hc,hd,hp,hdom⟩ := hsel lam hpos
-  refine ⟨choose,hc,hd,hp,fun B => ?_⟩
-  obtain ⟨n,hn⟩ := htail lam hpos hl hcrit B
-  exact ⟨n,hn.trans_le (mul_le_mul_of_nonneg_left (hdom n).2 (sq_nonneg _))⟩
+  refine ⟨choose,hc,hd,hp,fun ε hε B => ?_⟩
+  obtain ⟨n,hn⟩ := htail lam hpos hl hcrit ε hε B
+  exact ⟨n,hn.trans_le (mul_le_mul_of_nonneg_left (hdom n).2 (by positivity))⟩
 
 end OMA.R_mo_128912_R1_H4_R1

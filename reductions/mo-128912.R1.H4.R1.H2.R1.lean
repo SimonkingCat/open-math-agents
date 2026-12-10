@@ -113,7 +113,18 @@ theorem main : H1 → H2 → H3 → OMA.R_mo_128912_R1_H4_R1.H2 := by
   have hp : 1 < p := by dsimp [p]; apply (lt_div_iff₀ (by positivity)).2; linarith
   have hsp : s*p < 2 := by dsimp [p]; field_simp; nlinarith
   obtain ⟨K,hK,hm⟩ := compare lam p hp
-  exact square_tail_from_product _ _ _ (fun _ => measureReal_nonneg) ha hc (by linarith : 0 < p)
+  have hsquare := square_tail_from_product _ _ _ (fun _ => measureReal_nonneg) ha hc (by linarith : 0 < p)
     hsp hK harm hcir hm
+  intro ε hε B
+  obtain ⟨n,hn⟩ := hsquare (max B 0)
+  have hne : n ≠ 0 := by
+    rintro rfl
+    simp only [Nat.cast_zero, zero_pow (by decide : 2 ≠ 0), zero_mul] at hn
+    exact (not_lt_of_ge (le_max_right B 0)) hn
+  have hone : (1:ℝ) ≤ n := by exact_mod_cast Nat.one_le_iff_ne_zero.mpr hne
+  have hpow : (n:ℝ)^2 ≤ (n:ℝ)^(2+ε) := by
+    rw [← Real.rpow_two]
+    exact Real.rpow_le_rpow_of_exponent_le hone (by linarith)
+  exact ⟨n,((le_max_left B 0).trans_lt hn).trans_le (mul_le_mul_of_nonneg_right hpow measureReal_nonneg)⟩
 
 end OMA.R_mo_128912_R1_H4_R1_H2_R1

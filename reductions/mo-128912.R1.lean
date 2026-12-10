@@ -73,6 +73,25 @@ theorem square_mul_tail_le_of_integrable [IsFiniteMeasure μ]
   rw [integral_indicator hs, setIntegral_const, smul_eq_mul, mul_comm] at hi'
   exact hi'
 
+/-- Markov's bound at the same real exponent as the moment. -/
+theorem power_mul_tail_le_of_integrable [IsFiniteMeasure μ]
+    (X : Ω → ℕ) (hX : Measurable X) {p : ℝ} (hp : 0 ≤ p)
+    (hm : Integrable (fun ω => (X ω : ℝ) ^ p) μ) (n : ℕ) :
+    (n:ℝ)^p * μ.real {ω | n ≤ X ω} ≤ ∫ ω, (X ω : ℝ)^p ∂μ := by
+  let s := {ω | n ≤ X ω}
+  have hs : MeasurableSet s := hX (t := Set.Ici n) measurableSet_Ici
+  have hi : Integrable (s.indicator (fun _ : Ω => (n:ℝ)^p)) μ :=
+    (integrable_const _).indicator hs
+  have hpt : s.indicator (fun _ : Ω => (n:ℝ)^p) ≤ fun ω => (X ω : ℝ)^p := by
+    intro ω
+    by_cases hx : ω ∈ s
+    · rw [Set.indicator_of_mem hx]
+      exact Real.rpow_le_rpow (Nat.cast_nonneg _) (by exact_mod_cast (show n ≤ X ω from hx)) hp
+    · rw [Set.indicator_of_notMem hx]
+      positivity
+  have hh := integral_mono hi hm hpt
+  rwa [integral_indicator hs,setIntegral_const,smul_eq_mul,mul_comm] at hh
+
 end OMA.S_mo_128912
 
 /-!
@@ -81,7 +100,8 @@ MO-128912. Credit: @SimonkingCat.
 H1 supplies Borel measurability in the countable marked-cell model, an explicit
 bound below the percolation threshold and an itinerary bound for all endpoints.
 H2 and H3 isolate the subcritical and supercritical moment estimates.
-H4 asks for a critical selection with unbounded square times tail.
+H4 asks for a critical selection with unbounded rescaled tail at
+every moment exponent strictly above two.
 -/
 
 open OMA.S_mo_128912 MeasureTheory ProbabilityTheory
@@ -106,7 +126,7 @@ def H4 : Prop := ∀ lam : ℝ≥0, 0 < lam → 1 ≤ 9 * (lam : ℝ) →
     Measurable (fun ω => choose (sites ω)) ∧
     (∀ᵐ ω ∂processLaw lam, DelaunayNeighbor (sites ω) (choose (sites ω))) ∧
     0 < processLaw lam (connectionEvent choose) ∧
-    ∀ B : ℝ, ∃ n : ℕ, B < (n : ℝ) ^ 2 *
+    ∀ ε : ℝ, 0 < ε → ∀ B : ℝ, ∃ n : ℕ, B < (n : ℝ) ^ (2+ε) *
       (processLaw lam).real {ω | n ≤ (hops (sites ω) (choose (sites ω))).toNat}
 
 theorem main : H1 → H2 → H3 → H4 → type_of% @OMA.S_mo_128912.main := by
@@ -152,8 +172,8 @@ theorem main : H1 → H2 → H3 → H4 → type_of% @OMA.S_mo_128912.main := by
       have hi' := (integrable_cond_iff_of_zero_off (measEvent choose hc) hn
         (f := fun ω => (X ω : ℝ) ^ (2 + ε))
         (fun ω hω => by simp [X, zeroOff choose hω, Real.zero_rpow (by linarith : 2 + ε ≠ 0)])).1 hi
-      obtain ⟨n, hn'⟩ := ht (∫ ω, (X ω : ℝ) ^ (2 + ε) ∂processLaw lam)
-      exact (not_lt_of_ge (square_mul_tail_le_of_integrable X hX (by linarith : (2 : ℝ) ≤ 2 + ε) hi' n)) hn'
+      obtain ⟨n, hn'⟩ := ht ε hε (∫ ω, (X ω : ℝ) ^ (2 + ε) ∂processLaw lam)
+      exact (not_lt_of_ge (power_mul_tail_le_of_integrable X hX (by linarith : (0 : ℝ) ≤ 2 + ε) hi' n)) hn'
     · intro hn
       rcases lt_or_gt_of_ne hn with hu | hu
       · exact hsub lam hl hu
