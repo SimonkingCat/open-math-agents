@@ -14,6 +14,14 @@ namespace OMA.R_mo_128912_R1_H4_R1_H2_R2
 
 /-- A lower bound for crossings of both phases in large rectangles at critical intensity. -/
 def H1 : Prop :=
+  let p := fun (l : ℝ≥0) (b : Bool) (w h : ℝ) => (processLaw l).real {ω |
+    ∃ a d : Plane, a 0 = 0 ∧ d 0 = w ∧ ∃ γ : Path a d, Set.range γ ⊆
+      (if b then ⋃ z : sites ω, Metric.ball (z:Plane) (1/2)
+       else (⋃ z : sites ω, Metric.closedBall (z:Plane) (1/2))ᶜ) ∩
+      {z | ∀ j : Fin 2, 0 ≤ z j ∧ z j ≤ (!₂[w,h] : Plane) j}}
+  let weak := ∀ l : ℝ≥0, 0 < l → ∀ b : Bool, (∀ r : ℝ, 32 ≤ r → 1/100 ≤ p l b r (4*r)) →
+    ∃ c : ℝ, 0 < c ∧ ∀ r : ℝ, 2 ≤ r → c ≤ p l b (2*r) r
+  weak →
   let cross := fun (O : Set Plane) (lo hi : Plane) (i : Fin 2) =>
     ∃ a b : Plane, a i = lo i ∧ b i = hi i ∧
       ∃ γ : Path a b, range γ ⊆ O ∩ {x | ∀ j, lo j ≤ x j ∧ x j ≤ hi j}
@@ -37,7 +45,7 @@ def H2 : Prop :=
       {ω | ∃ x, DelaunayNeighbor (sites ω) x ∧ n ≤ (hops (sites ω) x).toNat}
 
 theorem main : H1 → H2 → OMA.R_mo_128912_R1_H4_R1.H2 := by
-  intro crossings comparison l hl _ hcrit
-  exact comparison l (crossings l hl hcrit)
+  intro crossings comparison hrsw l hl _ hcrit
+  exact comparison l (crossings hrsw l hl hcrit)
 
 end OMA.R_mo_128912_R1_H4_R1_H2_R2

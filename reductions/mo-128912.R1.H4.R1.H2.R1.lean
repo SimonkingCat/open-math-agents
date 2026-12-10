@@ -106,7 +106,7 @@ private theorem square_tail_from_product (A C T : ℕ → ℝ) (hA0 : ∀ n, 0 �
 end
 
 theorem main : H1 → H2 → H3 → OMA.R_mo_128912_R1_H4_R1.H2 := by
-  intro four circuit compare lam hlam _ hcrit
+  intro four circuit compare _rsw lam hlam _ hcrit
   obtain ⟨s,a,hs,hs2,ha,harm⟩ := four lam hlam hcrit
   obtain ⟨c,hc,hcir⟩ := circuit lam hlam hcrit
   let p := (2+s)/(2*s)

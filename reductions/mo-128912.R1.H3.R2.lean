@@ -25,6 +25,14 @@ def H1 : Prop :=
 /-- For each supercritical intensity, some reference rectangle of aspect
 ratio three has occupied horizontal crossing probability at least 99 percent. -/
 def H2 : Prop :=
+  let p := fun (l : ℝ≥0) (b : Bool) (w h : ℝ) => (processLaw l).real {ω |
+    ∃ a d : Plane, a 0 = 0 ∧ d 0 = w ∧ ∃ γ : Path a d, Set.range γ ⊆
+      (if b then ⋃ z : sites ω, Metric.ball (z:Plane) (1/2)
+       else (⋃ z : sites ω, Metric.closedBall (z:Plane) (1/2))ᶜ) ∩
+      {z | ∀ j : Fin 2, 0 ≤ z j ∧ z j ≤ (!₂[w,h] : Plane) j}}
+  let weak := ∀ l : ℝ≥0, 0 < l → ∀ b : Bool, (∀ r : ℝ, 32 ≤ r → 1/100 ≤ p l b r (4*r)) →
+    ∃ c : ℝ, 0 < c ∧ ∀ r : ℝ, 2 ≤ r → c ≤ p l b (2*r) r
+  weak →
   let misses := fun (r : ℝ) => {ω : Sample | ¬ ∃ a b : Plane, a 0 = 0 ∧ b 0 = 3*r ∧
     ∃ γ : Path a b, range γ ⊆ (⋃ w : ↥(sites ω), closedBall (w:Plane) (1/2)) ∩
       {z | ∀ j : Fin 2, 0 ≤ z j ∧ z j ≤ (!₂[3*r,r] : Plane) j}}
@@ -32,9 +40,9 @@ def H2 : Prop :=
     ∃ r : ℝ, 32 ≤ r ∧ processLaw lam (misses r) ≤ ENNReal.ofReal (1/100)
 
 theorem main : H1 → H2 → OMA.R_mo_128912_R1.H3 := by
-  intro hm hs lam hscale hsuper
+  intro hm hs hrsw lam hscale hsuper
   have hl : 0 < lam := by exact_mod_cast (show 0 < (lam:ℝ) by linarith)
-  obtain ⟨r,hr,hprob⟩ := hs lam hscale hsuper
+  obtain ⟨r,hr,hprob⟩ := hs hrsw lam hscale hsuper
   intro choose hc hd hp
   refine ⟨1,by norm_num,?_⟩
   have h3 := hm lam r hl hr hprob choose hc hd hp 3

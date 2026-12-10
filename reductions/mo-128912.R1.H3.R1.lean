@@ -93,7 +93,7 @@ def H2 : Prop := ∀ lam : ℝ≥0, 1 ≤ 9*(lam:ℝ) → (lam:ℝ) < 1024 → c
 def H3 : Prop := criticalIntensity ≤ 1008 ∧ ∀ lam : ℝ≥0, 1024 ≤ (lam:ℝ) → neighborMomentProperty lam
 
 theorem main : H1 → H2 → H3 → OMA.R_mo_128912_R1.H3 := by
-  intro hm hchem hdense lam hl hsup
+  intro hm hchem hdense _rsw lam hl hsup
   by_cases hbig : 1024 ≤ (lam:ℝ)
   · exact hdense.2 lam hbig
   intro choose hc hd hp

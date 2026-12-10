@@ -1,4 +1,4 @@
-import OMAReductions.R_mo_128912_R1
+import OMAReductions.R_mo_128912_R1_H1_R1
 
 namespace OMA.S_mo_128912
 
@@ -696,5 +696,5 @@ theorem sparse_classification {lam : ℝ≥0} (hl : 9 * (lam : ℝ) < 1) :
     (lt_of_lt_of_le henn PoissonPaths.one_ninth_le_criticalIntensity).ne
 
 end OMA.S_mo_128912
-theorem OMA.solution : OMA.R_mo_128912_R1.H1 :=
+theorem OMA.solution : OMA.R_mo_128912_R1_H1_R1.H1 :=
   ⟨OMA.S_mo_128912.measurable_hops, OMA.S_mo_128912.PoissonPaths.one_ninth_le_criticalIntensity, OMA.S_mo_128912.PoissonPaths.measure_chosen_hops_le⟩
